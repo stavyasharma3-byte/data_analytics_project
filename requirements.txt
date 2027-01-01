@@ -4,3 +4,4 @@ scikit-learn==1.9.1
 matplotlib==3.11.2
 xgboost==3.5.0
 shap==0.54.1
+openpyxl==3.1.5
