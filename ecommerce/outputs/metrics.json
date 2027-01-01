@@ -1,0 +1,18 @@
+{
+  "gmv": 18562776.950000003,
+  "orders": 11051,
+  "average_order_value": 1679.7373043163518,
+  "funnel": {
+    "Product view": 60000,
+    "Add to cart": 24977,
+    "Checkout": 12441,
+    "Purchase": 8136
+  },
+  "cart_abandonment": 0.6742603194939345,
+  "revenue_share_by_category": {
+    "Beauty": 0.112,
+    "Electronics": 0.505,
+    "Fashion": 0.237,
+    "Home": 0.147
+  }
+}

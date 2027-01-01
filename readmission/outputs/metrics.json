@@ -1,0 +1,13 @@
+{
+  "model": "Logistic Regression",
+  "readmission_rate": 0.17684,
+  "validation_roc_auc": {
+    "Logistic Regression": 0.7352882156802012,
+    "Random Forest": 0.7265304767409595,
+    "XGBoost": 0.7322667393866025
+  },
+  "accuracy": 0.68705,
+  "precision": 0.3144259612762476,
+  "recall": 0.651964942041278,
+  "roc_auc": 0.7385532633720451
+}
