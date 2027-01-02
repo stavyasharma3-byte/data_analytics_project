@@ -1,0 +1,43 @@
+{
+  "rows_in_file": 525461,
+  "product_lines_after_cleaning": 511880,
+  "overall_cancellation_rate": 0.0187,
+  "spikes": [
+    {
+      "country": "France",
+      "week_start": "2010-09-27",
+      "order_lines": 119,
+      "cancelled_lines": 48,
+      "rate": 0.4034,
+      "baseline": 0.038,
+      "z": 18.0,
+      "cancelled_value_gbp": 11962.24,
+      "cancelling_customers": 3,
+      "top_customer_lines": 45
+    },
+    {
+      "country": "Netherlands",
+      "week_start": "2010-11-22",
+      "order_lines": 138,
+      "cancelled_lines": 16,
+      "rate": 0.1159,
+      "baseline": 0.0061,
+      "z": 11.6,
+      "cancelled_value_gbp": 2269.08,
+      "cancelling_customers": 1,
+      "top_customer_lines": 16
+    },
+    {
+      "country": "Germany",
+      "week_start": "2010-04-19",
+      "order_lines": 216,
+      "cancelled_lines": 27,
+      "rate": 0.125,
+      "baseline": 0.0609,
+      "z": 3.6,
+      "cancelled_value_gbp": 159.99,
+      "cancelling_customers": 5,
+      "top_customer_lines": 6
+    }
+  ]
+}
