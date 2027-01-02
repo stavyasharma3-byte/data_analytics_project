@@ -1,18 +1,23 @@
 {
-  "gmv": 18562776.950000003,
-  "orders": 11051,
-  "average_order_value": 1679.7373043163518,
+  "orders_in_file": 99441,
+  "delivered_orders": 96478,
+  "gmv_brl": 13221498.11,
+  "average_order_value_brl": 137.04,
+  "customers": 93358,
+  "repeat_customer_rate": 0.03,
+  "month_1_retention": 0.0048,
+  "late_delivery_rate": 0.0677,
   "funnel": {
-    "Product view": 60000,
-    "Add to cart": 24977,
-    "Checkout": 12441,
-    "Purchase": 8136
+    "Placed": 99441,
+    "Approved": 99281,
+    "Shipped": 97644,
+    "Delivered": 96461
   },
-  "cart_abandonment": 0.6742603194939345,
-  "revenue_share_by_category": {
-    "Beauty": 0.112,
-    "Electronics": 0.505,
-    "Fashion": 0.237,
-    "Home": 0.147
+  "top_5_category_share": {
+    "health_beauty": 0.093,
+    "watches_gifts": 0.088,
+    "bed_bath_table": 0.077,
+    "sports_leisure": 0.072,
+    "computers_accessories": 0.067
   }
 }
