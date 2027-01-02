@@ -1,4 +1,4 @@
-SELECT customer_id, age, gender, location, contract_type, plan, tenure,
-       monthly_charges, total_spend, login_frequency, session_minutes,
-       support_tickets, churn
+SELECT call_failure, complains, subscription_length, charge_amount, seconds_of_use,
+       frequency_of_use, frequency_of_sms, distinct_called_numbers, age_group,
+       tariff_plan, status, age, customer_value, churn
 FROM customer_data;

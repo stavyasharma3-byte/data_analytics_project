@@ -1,13 +1,15 @@
 {
-  "model": "Logistic Regression",
-  "readmission_rate": 0.17684,
+  "encounters_used": 99343,
+  "test_rows": 19802,
+  "model": "XGBoost",
+  "readmission_rate": 0.11388824577474005,
   "validation_roc_auc": {
-    "Logistic Regression": 0.7352882156802012,
-    "Random Forest": 0.7265304767409595,
-    "XGBoost": 0.7322667393866025
+    "Logistic Regression": 0.6657561875773338,
+    "Random Forest": 0.6703779304776043,
+    "XGBoost": 0.672336687344237
   },
-  "accuracy": 0.68705,
-  "precision": 0.3144259612762476,
-  "recall": 0.651964942041278,
-  "roc_auc": 0.7385532633720451
+  "accuracy": 0.6401373598626401,
+  "precision": 0.17301545018646777,
+  "recall": 0.5861913357400722,
+  "roc_auc": 0.661024422631064
 }

@@ -1,61 +1,84 @@
-"""30-day readmission prediction on synthetic (not real patient) data."""
+"""30-day readmission prediction for diabetic inpatients (UCI Diabetes 130-US Hospitals)."""
 import json
 from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import shap
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (accuracy_score, precision_score, recall_score,
                              roc_auc_score)
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GroupShuffleSplit
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
-OUT = Path(__file__).parent / "outputs"
+HERE = Path(__file__).parent
+OUT = HERE / "outputs"
 
 
-def make_data(n=100_000, seed=42):
-    rng = np.random.default_rng(seed)
-    df = pd.DataFrame({
-        "age": rng.integers(18, 90, n),
-        "gender": rng.choice(["Female", "Male"], n),
-        "diagnosis": rng.choice(["Diabetes", "Heart", "Respiratory", "Injury", "Other"], n),
-        "admission_type": rng.choice(["Emergency", "Urgent", "Elective"], n),
-        "length_of_stay": 1 + rng.poisson(4, n),
-        "procedures": rng.poisson(1.2, n),
-        "previous_admissions": rng.poisson(0.8, n),
-    })
-    severity = df.diagnosis.map({"Heart": 3, "Diabetes": 2, "Respiratory": 2, "Other": 1, "Injury": 0})
-    # Readmission is simulated from these assumed effects, plus randomness.
-    score = (-4.6 + 0.75 * df.previous_admissions + 0.18 * df.length_of_stay
-             + 0.35 * severity + 0.012 * df.age
-             + 0.4 * (df.admission_type == "Emergency"))
-    df["readmitted"] = rng.binomial(1, 1 / (1 + np.exp(-score)))
-    df["severity_score"] = severity
+def diagnosis_group(code):
+    """Group an ICD-9 code into a broad category."""
+    if pd.isna(code):
+        return "Missing"
+    if code.startswith("250"):
+        return "Diabetes"
+    if code[0] in "VE":
+        return "Other"
+    n = int(float(code))
+    if 390 <= n <= 459 or n == 785:
+        return "Circulatory"
+    if 460 <= n <= 519 or n == 786:
+        return "Respiratory"
+    if 520 <= n <= 579 or n == 787:
+        return "Digestive"
+    if 800 <= n <= 999:
+        return "Injury"
+    return "Other"
+
+
+def load_data():
+    # "?" marks a missing value. "None" in the lab columns means "not tested".
+    df = pd.read_csv(HERE / "data" / "diabetic_data.csv.gz", na_values="?",
+                     keep_default_na=False, low_memory=False)
+    # Patients who died or went to hospice cannot be meaningfully readmitted.
+    df = df[~df.discharge_disposition_id.isin([11, 13, 14, 19, 20, 21])].copy()
+    df["readmitted_30d"] = (df.readmitted == "<30").astype(int)
+    df["age"] = df.age.str.extract(r"\[(\d+)", expand=False).astype(int) + 5
+    df["diagnosis"] = df.diag_1.map(diagnosis_group)
     return df
+
+
+def split(X, y, groups):
+    """80/20 split that keeps all of one patient's visits on the same side."""
+    train, test = next(GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
+                       .split(X, y, groups))
+    return X.iloc[train], X.iloc[test], y.iloc[train], y.iloc[test], groups.iloc[train]
 
 
 def main():
     OUT.mkdir(exist_ok=True)
-    df = make_data()
-    y = df.pop("readmitted")
-    X = pd.get_dummies(df, columns=["gender", "diagnosis", "admission_type"], dtype=int)
+    df = load_data()
+    y = df.readmitted_30d
+    numeric = ["age", "time_in_hospital", "num_lab_procedures", "num_procedures",
+               "num_medications", "number_outpatient", "number_emergency",
+               "number_inpatient", "number_diagnoses"]
+    categorical = ["race", "gender", "admission_type_id", "discharge_disposition_id",
+                   "admission_source_id", "diagnosis", "A1Cresult", "max_glu_serum",
+                   "insulin", "change", "diabetesMed"]
+    X = pd.get_dummies(df[numeric + categorical].fillna({"race": "Unknown"}),
+                       columns=categorical, dtype=int)
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, stratify=y, random_state=42)
-    X_fit, X_val, y_fit, y_val = train_test_split(
-        X_train, y_train, test_size=0.2, stratify=y_train, random_state=42)
+    X_train, X_test, y_train, y_test, g_train = split(X, y, df.patient_nbr)
+    X_fit, X_val, y_fit, y_val, _ = split(X_train, y_train, g_train)
 
     weight = (y_fit == 0).sum() / y_fit.sum()
     models = {
         "Logistic Regression": make_pipeline(
-            StandardScaler(), LogisticRegression(max_iter=1000, class_weight="balanced")),
+            StandardScaler(), LogisticRegression(max_iter=2000, class_weight="balanced")),
         "Random Forest": RandomForestClassifier(
             n_estimators=100, min_samples_leaf=50, class_weight="balanced",
             n_jobs=-1, random_state=42),
@@ -72,6 +95,8 @@ def main():
     pred = (prob >= 0.5).astype(int)
 
     results = {
+        "encounters_used": len(df),
+        "test_rows": len(y_test),
         "model": best,
         "readmission_rate": float(y.mean()),
         "validation_roc_auc": val_auc,

@@ -1,4 +1,4 @@
-"""Customer churn prediction on synthetic data."""
+"""Customer churn prediction on the UCI Iranian Churn dataset."""
 import json
 import sqlite3
 from pathlib import Path
@@ -6,7 +6,6 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
@@ -23,49 +22,27 @@ HERE = Path(__file__).parent
 OUT = HERE / "outputs"
 
 
-def make_data(n=10_000, seed=42):
-    rng = np.random.default_rng(seed)
-    df = pd.DataFrame({
-        "customer_id": np.arange(1, n + 1),
-        "age": rng.integers(18, 75, n),
-        "gender": rng.choice(["Female", "Male"], n),
-        "location": rng.choice(["North", "South", "East", "West"], n),
-        "contract_type": rng.choice(["Month-to-month", "One year", "Two year"], n, p=[.55, .25, .20]),
-        "plan": rng.choice(["Basic", "Standard", "Premium"], n),
-        "tenure": rng.integers(1, 73, n),
-        "monthly_charges": rng.uniform(200, 2000, n).round(2),
-        "login_frequency": rng.poisson(12, n),
-        "session_minutes": rng.gamma(4, 6, n).round(1),
-        "support_tickets": rng.poisson(1.5, n),
-    })
-    df["total_spend"] = (df.monthly_charges * df.tenure).round(2)
-    # Churn is simulated from these assumed effects, plus randomness.
-    score = (-1.4 + 1.6 * (df.contract_type == "Month-to-month") - 0.045 * df.tenure
-             + 0.55 * df.support_tickets + 0.0011 * df.monthly_charges
-             - 0.05 * df.login_frequency)
-    df["churn"] = rng.binomial(1, 1 / (1 + np.exp(-score)))
-    # Add gaps so the cleaning step has something to do.
-    for col in ["session_minutes", "gender"]:
-        df.loc[rng.choice(n, n // 50, replace=False), col] = np.nan
-    return df
-
-
 def main():
     OUT.mkdir(exist_ok=True)
+    raw = pd.read_csv(HERE / "data" / "Customer_Churn.csv")
+    # Some source column names contain double spaces.
+    raw.columns = ["_".join(c.lower().split()) for c in raw.columns]
     with sqlite3.connect(":memory:") as con:
-        make_data().to_sql("customer_data", con, index=False)
+        raw.to_sql("customer_data", con, index=False)
         df = pd.read_sql((HERE / "query.sql").read_text(), con)
 
+    # Identical rows could land in both train and test, so keep one of each.
     df = df.drop_duplicates()
-    df["avg_monthly_usage"] = df.login_frequency * df.session_minutes / df.tenure
-    df["ticket_rate"] = df.support_tickets / df.tenure
+    calls = df.frequency_of_use.clip(lower=1)
+    df["seconds_per_call"] = df.seconds_of_use / calls
+    df["failure_rate"] = df.call_failure / calls
 
-    X = df.drop(columns=["customer_id", "churn"])
+    X = df.drop(columns=["churn"])
     y = df.churn
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, stratify=y, random_state=42)
 
-    cat = ["gender", "location", "contract_type", "plan"]
+    cat = ["tariff_plan", "status"]
     num = [c for c in X.columns if c not in cat]
     # Imputation and scaling are fitted on training folds only.
     prep = ColumnTransformer([
@@ -91,6 +68,8 @@ def main():
     prob = model.predict_proba(X_test)[:, 1]
 
     results = {
+        "rows_after_removing_duplicates": len(df),
+        "test_rows": len(y_test),
         "model": best,
         "churn_rate": float(y.mean()),
         "cv_roc_auc": {k: float(v) for k, v in cv.items()},
@@ -102,9 +81,10 @@ def main():
     }
     (OUT / "metrics.json").write_text(json.dumps(results, indent=2))
 
-    df.groupby("contract_type").churn.mean().plot.bar(rot=0, title="Churn rate by contract")
+    df.groupby("complains").churn.mean().rename(index={0: "No complaint", 1: "Complained"}).plot.bar(
+        rot=0, xlabel="", title="Churn rate by complaint")
     plt.tight_layout()
-    plt.savefig(OUT / "churn_by_contract.png", dpi=120)
+    plt.savefig(OUT / "churn_by_complaint.png", dpi=120)
     print(json.dumps(results, indent=2))
 
 
